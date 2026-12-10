@@ -85,6 +85,13 @@ const readJson = async (r: Response): Promise<any> => r.json();
 const text = (r: unknown) => ((r as { content: Array<{ text: string }> }).content[0]?.text ?? '') as string;
 
 describe('health and guards', () => {
+  it('trusts X-Forwarded-For only from loopback or private proxy hops', () => {
+    const trust = createdApp.app.get('trust proxy fn') as (addr: string, i: number) => boolean;
+    expect(trust('127.0.0.1', 0)).toBe(true);
+    expect(trust('172.17.0.1', 0)).toBe(true); // Docker bridge gateway
+    expect(trust('203.0.113.5', 0)).toBe(false); // public client: never trusted as a proxy
+  });
+
   it('serves /healthz', async () => {
     const r = await fetch(`${base}/healthz`);
     expect(r.status).toBe(200);

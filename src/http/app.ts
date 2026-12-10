@@ -31,8 +31,9 @@ export function createApp({ cfg, store, zulip, cache, registry }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.disable('etag');
-  // Only trust X-Forwarded-* from the local reverse proxy.
-  app.set('trust proxy', 'loopback');
+  // Only trust X-Forwarded-* from the local reverse proxy (loopback or the Docker bridge gateway),
+  // so per-IP limits see the real client instead of one shared gateway address.
+  app.set('trust proxy', cfg.trustProxy);
 
   app.use((_req, res, next) => {
     res.set({
