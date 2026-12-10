@@ -1,0 +1,9 @@
+# aaPanel / Apache reverse proxy for zulip-mcp (HTTPS terminated by Apache).
+# Add inside the site's <VirtualHost *:443> block (SSL via Let's Encrypt in aaPanel).
+ProxyPreserveHost On
+ProxyRequests Off
+RequestHeader set X-Forwarded-Proto "https"
+ProxyTimeout 120
+LimitRequestBody 10485760
+ProxyPass        / http://127.0.0.1:8787/
+ProxyPassReverse / http://127.0.0.1:8787/

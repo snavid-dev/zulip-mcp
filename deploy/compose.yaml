@@ -1,0 +1,26 @@
+# Production compose file for the VPS (/opt/zulip-mcp/compose.yaml).
+# The image is set by deploy.sh via ZULIP_MCP_IMAGE (pinned by digest).
+services:
+  zulip-mcp:
+    image: ${ZULIP_MCP_IMAGE:-ghcr.io/snavid-dev/zulip-mcp:latest}
+    container_name: zulip-mcp
+    restart: unless-stopped
+    env_file: /opt/zulip-mcp/.env
+    ports:
+      - "127.0.0.1:8787:8080" # only reachable from the host; Apache proxies HTTPS to it
+    volumes:
+      - zulip_mcp_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  zulip_mcp_data:
