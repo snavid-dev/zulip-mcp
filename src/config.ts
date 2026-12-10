@@ -68,6 +68,9 @@ const EnvSchema = z.object({
 
   ALLOWED_ORIGINS: z.string().optional(),
   ALLOWED_HOSTS: z.string().optional(),
+  // Peers whose X-Forwarded-For is trusted. Default covers a host reverse proxy reaching the
+  // container through Docker's bridge gateway (private range) as well as loopback.
+  TRUST_PROXY: z.string().default('loopback, uniquelocal'),
 
   MAX_REQUEST_BYTES: int(1_048_576, 1024, 64 * 1024 * 1024),
   MAX_UPLOAD_BYTES: int(5_242_880, 0, 25 * 1024 * 1024),
@@ -108,6 +111,7 @@ export interface Config {
   refreshTokenTtl: number;
   allowedOrigins: Set<string>;
   allowedHosts: Set<string>;
+  trustProxy: string;
   maxRequestBytes: number;
   maxUploadBytes: number;
   mcpRatePerMin: number;
@@ -192,6 +196,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     refreshTokenTtl: e.REFRESH_TOKEN_TTL,
     allowedOrigins: new Set(csv(e.ALLOWED_ORIGINS).map((o) => new URL(o).origin)),
     allowedHosts: new Set(e.ALLOWED_HOSTS ? csv(e.ALLOWED_HOSTS) : [publicUrl.host]),
+    trustProxy: e.TRUST_PROXY,
     maxRequestBytes: Math.max(e.MAX_REQUEST_BYTES, Math.ceil(e.MAX_UPLOAD_BYTES * 1.4) + 4096),
     maxUploadBytes: e.MAX_UPLOAD_BYTES,
     mcpRatePerMin: e.MCP_RATE_LIMIT_PER_MIN,
