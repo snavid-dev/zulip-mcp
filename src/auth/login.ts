@@ -28,6 +28,7 @@ const SCOPE_TEXT: Record<Scope, string> = {
   'zulip:read': 'Read messages, channels, topics and users',
   'zulip:write': 'Send/edit messages, react, create topics & channels, upload files',
   'zulip:admin': 'Delete messages & topics, move topics, archive channels, manage groups',
+  worklog: 'Save chats to your daily work log, which is posted to Zulip as your daily report',
 };
 
 const esc = (s: unknown) =>
@@ -86,7 +87,7 @@ export function loginRouter({ cfg, provider, store }: LoginDeps): Router {
     const scopes = provider
       .grantable()
       .map((s) => {
-        const checked = s !== 'zulip:admin' && (p.scopes.includes(s) || s === 'zulip:read');
+        const checked = s !== 'zulip:admin' && (p.scopes.includes(s) || s === 'zulip:read' || s === 'worklog');
         return `<label class="scope"><input type="checkbox" name="scope" value="${s}"${checked ? ' checked' : ''}${
           s === 'zulip:read' ? '' : ''
         }><span><b>${s}</b><small>${esc(SCOPE_TEXT[s])}</small></span></label>`;

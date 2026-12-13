@@ -9,6 +9,7 @@ import type { Store } from '../auth/store.js';
 import { type Config, SCOPES } from '../config.js';
 import { log } from '../log.js';
 import { createMcpServer, type ToolRegistry } from '../mcp/server.js';
+import type { Worklog } from '../worklog/worklog.js';
 import type { LookupCache } from '../zulip/cache.js';
 import type { ZulipClient } from '../zulip/client.js';
 import { KeyedLimiter } from './ratelimit.js';
@@ -19,12 +20,13 @@ export interface AppDeps {
   zulip: ZulipClient;
   cache: LookupCache;
   registry: ToolRegistry;
+  worklog?: Worklog;
 }
 
 const jsonRpcError = (res: Response, status: number, code: number, message: string) =>
   res.status(status).json({ jsonrpc: '2.0', error: { code, message }, id: null });
 
-export function createApp({ cfg, store, zulip, cache, registry }: AppDeps) {
+export function createApp({ cfg, store, zulip, cache, registry, worklog }: AppDeps) {
   const oauthEnabled = Boolean(cfg.owner.passphraseHash && cfg.owner.totpSecret && cfg.owner.cookieSecret);
   const apiTokens = new ApiTokens(store);
   const provider = new ZulipMcpOAuthProvider(store, apiTokens, { ...cfg, oauthEnabled });
@@ -109,7 +111,7 @@ export function createApp({ cfg, store, zulip, cache, registry }: AppDeps) {
     expectedResource: cfg.resourceUrl,
     resourceMetadataUrl: oauthEnabled ? getOAuthProtectedResourceMetadataUrl(cfg.resourceUrl) : undefined,
   });
-  const ctx = { zulip, cache, cfg };
+  const ctx = { zulip, cache, cfg, worklog };
 
   app.post('/mcp', bearer, express.json({ limit: cfg.maxRequestBytes }), async (req: Request, res: Response) => {
     const auth = req.auth;

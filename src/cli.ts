@@ -9,8 +9,9 @@ const HELP = `zulip-mcp admin CLI
 
 Usage: node dist/cli.mjs <command> [options]
 
-  token create --name <name> --scopes <zulip:read,zulip:write,...> [--expires <days>]
-                                 Create a static API token (printed once).
+  token create --name <name> --scopes <zulip:read,zulip:write,zulip:admin,worklog> [--expires <days>]
+                                 Create a static API token (printed once). "worklog" alone
+                                 allows only the work-log tools; zulip:write includes it.
   token list                     List API tokens (never shows secrets).
   token revoke <id>              Revoke an API token.
   clients list                   List OAuth clients registered via DCR.

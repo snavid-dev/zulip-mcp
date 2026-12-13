@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
 import * as z from 'zod/v4';
+import { assertTimeZone } from './worklog/time.js';
 
-/** Scopes understood by this server. `zulip:write` implies `zulip:read`. */
-export const SCOPES = ['zulip:read', 'zulip:write', 'zulip:admin'] as const;
+/**
+ * Scopes understood by this server. `zulip:write` implies `zulip:read`.
+ * `worklog` covers only the personal work log; `zulip:write` also grants it (see effectiveScopes).
+ */
+export const SCOPES = ['zulip:read', 'zulip:write', 'zulip:admin', 'worklog'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 const DEFAULT_REDIRECTS = [
@@ -78,7 +82,33 @@ const EnvSchema = z.object({
   MAX_ZULIP_RESPONSE_BYTES: int(4_194_304, 65_536, 64 * 1024 * 1024),
   MCP_RATE_LIMIT_PER_MIN: int(120, 1, 100_000),
   ZULIP_RATE_LIMIT_PER_MIN: int(180, 1, 100_000),
+
+  WORKLOG_ENABLED: z
+    .enum(['true', 'false', '1', '0'])
+    .default('true')
+    .transform((v) => v === 'true' || v === '1'),
+  WORKLOG_TIMEZONE: z.string().default('Asia/Kabul'),
+  WORKLOG_RETENTION_DAYS: int(7, 1, 90),
+  // Channel for the automatic daily report; empty disables posting (the log still works).
+  WORKLOG_REPORT_CHANNEL: z.string().max(120).default('Daily Reports'),
+  WORKLOG_REPORT_TIME: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM (24h)')
+    .default('18:00'),
+  WORKLOG_REPORT_LEAD_MINUTES: int(30, 1, 720),
+  WORKLOG_REPORT_TOPIC: z.string().min(1).max(60).default('{day} {month} - {year}'),
 });
+
+export interface WorklogConfig {
+  enabled: boolean;
+  timeZone: string;
+  retentionDays: number;
+  channel: string;
+  reportTime: string;
+  leadMinutes: number;
+  /** Topic template: {day} {month} {year} → "13" "Dec" "2026"; {date} → "13 Dec 2026". */
+  topic: string;
+}
 
 export interface Config {
   env: string;
@@ -115,6 +145,7 @@ export interface Config {
   maxRequestBytes: number;
   maxUploadBytes: number;
   mcpRatePerMin: number;
+  worklog: WorklogConfig;
 }
 
 export function parseScopes(input: string | string[]): Scope[] {
@@ -126,6 +157,11 @@ export function parseScopes(input: string | string[]): Scope[] {
   }
   if (out.has('zulip:write') || out.has('zulip:admin')) out.add('zulip:read');
   return [...out];
+}
+
+/** Scopes a caller effectively holds: `zulip:write` also allows the personal work log. */
+export function effectiveScopes(scopes: readonly string[]): string[] {
+  return scopes.includes('zulip:write') && !scopes.includes('worklog') ? [...scopes, 'worklog'] : [...scopes];
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -157,6 +193,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (publicUrl.protocol !== 'https:' && !dev) throw new Error('PUBLIC_URL must be https');
   if (publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash)
     throw new Error('PUBLIC_URL must be an origin without path, query or fragment');
+
+  assertTimeZone(e.WORKLOG_TIMEZONE);
 
   const hasOwnerLogin = Boolean(e.OWNER_PASSPHRASE_HASH && e.OWNER_TOTP_SECRET);
   if ((e.OWNER_PASSPHRASE_HASH || e.OWNER_TOTP_SECRET) && !hasOwnerLogin)
@@ -200,5 +238,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxRequestBytes: Math.max(e.MAX_REQUEST_BYTES, Math.ceil(e.MAX_UPLOAD_BYTES * 1.4) + 4096),
     maxUploadBytes: e.MAX_UPLOAD_BYTES,
     mcpRatePerMin: e.MCP_RATE_LIMIT_PER_MIN,
+    worklog: {
+      enabled: e.WORKLOG_ENABLED,
+      timeZone: e.WORKLOG_TIMEZONE,
+      retentionDays: e.WORKLOG_RETENTION_DAYS,
+      channel: e.WORKLOG_REPORT_CHANNEL.trim().replace(/^#/, ''),
+      reportTime: e.WORKLOG_REPORT_TIME,
+      leadMinutes: e.WORKLOG_REPORT_LEAD_MINUTES,
+      topic: e.WORKLOG_REPORT_TOPIC,
+    },
   };
 }

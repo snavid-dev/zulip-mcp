@@ -12,12 +12,21 @@ async function main(): Promise<void> {
   if (cfg.owner.passphraseHash && !/^\$(argon2id|scrypt)\$/.test(cfg.owner.passphraseHash))
     throw new Error('OWNER_PASSPHRASE_HASH must be generated with `node dist/cli.mjs hash-passphrase`');
 
-  const rt = createRuntime(cfg);
+  let store: Store | undefined;
+  try {
+    store = new Store(cfg.dataDir);
+  } catch (e) {
+    // stdio can run without storage (no work log); HTTP mode needs it for OAuth and tokens.
+    if (cfg.transport === 'http') throw e;
+    log.warn('no writable DATA_DIR; work-log tools disabled', { error: e as Error });
+  }
+  const rt = createRuntime(cfg, store);
 
   if (cfg.transport === 'stdio') {
+    // The stdio process is short-lived: it serves the work-log tools but leaves scheduling to the HTTP server.
     const server = createMcpServer(
       rt.registry,
-      { zulip: rt.zulip, cache: rt.cache, cfg },
+      { zulip: rt.zulip, cache: rt.cache, cfg, worklog: rt.worklog },
       {
         scopes: cfg.stdioScopes,
         principal: 'stdio',
@@ -28,14 +37,16 @@ async function main(): Promise<void> {
     return;
   }
 
-  const store = new Store(cfg.dataDir);
-  store.startPurge();
-  const { app, oauthEnabled } = createApp({ cfg, store, ...rt });
+  const db = store as Store;
+  db.startPurge();
+  rt.worklog?.start();
+  const { app, oauthEnabled } = createApp({ cfg, store: db, ...rt });
   const server = app.listen(cfg.port, cfg.host, () => {
     log.info('zulip-mcp ready (http)', {
       url: cfg.resourceUrl.href,
       oauth: oauthEnabled,
       admin_tools: cfg.enableAdmin,
+      worklog: rt.worklog ? { report_channel: cfg.worklog.channel || null, timezone: cfg.worklog.timeZone } : false,
       tools: rt.registry.size,
     });
   });
@@ -48,8 +59,9 @@ async function main(): Promise<void> {
 
   const shutdown = (sig: string) => {
     log.info('shutting down', { signal: sig });
+    rt.worklog?.stop();
     server.close(() => {
-      store.close();
+      db.close();
       process.exit(0);
     });
     setTimeout(() => process.exit(0), 5000).unref();

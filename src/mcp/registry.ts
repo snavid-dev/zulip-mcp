@@ -1,6 +1,7 @@
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod/v4';
 import type { Config, Scope } from '../config.js';
+import type { Worklog } from '../worklog/worklog.js';
 import type { LookupCache } from '../zulip/cache.js';
 import type { ZulipClient } from '../zulip/client.js';
 
@@ -10,6 +11,8 @@ export interface ToolContext {
   cfg: Pick<Config, 'maxUploadBytes' | 'zulip'>;
   /** Who is calling, for audit only (e.g. "pat:abc123", "oauth:<client>"). */
   principal: string;
+  /** Personal work log; absent when disabled or without persistent storage. */
+  worklog?: Worklog;
 }
 
 export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
