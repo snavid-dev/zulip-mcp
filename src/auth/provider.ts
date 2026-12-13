@@ -138,7 +138,7 @@ export class ZulipMcpOAuthProvider implements OAuthServerProvider {
 
   /** Scopes the owner may grant on the consent page. */
   grantable(): Scope[] {
-    return this.cfg.enableAdmin ? [...SCOPES] : ['zulip:read', 'zulip:write'];
+    return this.cfg.enableAdmin ? [...SCOPES] : ['zulip:read', 'zulip:write', 'worklog'];
   }
 
   getPending(id: string): PendingAuth | undefined {

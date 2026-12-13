@@ -40,6 +40,18 @@ Built to be **secure, fast and lightweight**:
 | write | `zulip_send_channel_message` (a new topic name creates the topic), `zulip_send_direct_message`, `zulip_edit_message`, `zulip_add_reaction`, `zulip_remove_reaction`, `zulip_update_message_flags`, `zulip_mark_as_read`, `zulip_create_channel`, `zulip_subscribe`, `zulip_set_topic_visibility`, `zulip_set_my_status`, `zulip_upload_file`, `zulip_schedule_message`, `zulip_update_scheduled_message`, `zulip_delete_scheduled_message`, `zulip_create_draft`, `zulip_update_draft`, `zulip_delete_draft` |
 | admin | `zulip_delete_message`, `zulip_move_messages` (move or rename topics), `zulip_resolve_topic`, `zulip_delete_topic`, `zulip_unsubscribe`, `zulip_update_channel`, `zulip_archive_channel`, `zulip_create_user_group`, `zulip_update_user_group_members`, `zulip_deactivate_user_group` |
 | optional | `search` and `fetch` (shaped for ChatGPT deep research; set `CHATGPT_COMPAT_TOOLS=true`) |
+| worklog | `worklog_save`, `worklog_list`, `worklog_move`, `worklog_remove`, `worklog_preview_report`, `worklog_post_report` (granted by `worklog`, and also by `zulip:write`) |
+
+## Daily work log
+
+Tell any connected AI "remember this chat" (or "save this for yesterday", "note that I had a client meeting") and it saves a short summary of what got done to your work log. Every evening the server turns that day's entries into your daily report and posts it to Zulip.
+
+- **When:** at `WORKLOG_REPORT_TIME` (default 18:00) in `WORKLOG_TIMEZONE` (default Asia/Kabul). `WORKLOG_REPORT_LEAD_MINUTES` (default 30) before that, the report is created in Zulip as a **scheduled message**, so you can edit or cancel it in Zulip until it sends. Saves after that update it in place, unless you edited it yourself; then it is left alone.
+- **Where:** channel `WORKLOG_REPORT_CHANNEL` (default `Daily Reports`; the channel must exist), topic `WORKLOG_REPORT_TOPIC` (default `{day} {month} - {year}`, e.g. `13 Dec - 2026`; `{date}` gives `13 Dec 2026`). The message uses the team layout: a `**13 Dec Tasks:**` heading, one `**Project – Subject:**` bullet per saved chat, and a `**Pending:**` section. Set the channel to empty to keep the log without posting.
+- **Days with nothing saved** post nothing. If the server was down at report time, the report is sent when it's back, the same day.
+- **Retention:** entries are deleted after `WORKLOG_RETENTION_DAYS` (default 7). Posted reports stay in Zulip.
+- **Privacy:** the AI writes the summary; the server never sees your chats. Tokens, passwords, keys and IP addresses are removed from entries when saved. Entries live in the same SQLite volume as the auth data.
+- **Access:** a token with only the `worklog` scope can use the work log and nothing else in Zulip, which is a good fit for ChatGPT or claude.ai.
 
 ## Deploy on the VPS (aaPanel/Apache + Docker)
 
